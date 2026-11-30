@@ -1057,6 +1057,67 @@ function compatibleModel(
 }
 
 /**
+ * Normalize stateless Responses API request bodies for strict OpenAI-compatible
+ * gateways (e.g. Pydantic-validated proxies). @ai-sdk/openai serializes
+ * assistant text history as `{ role: "assistant", content: [{ type: "output_text", text }] }`
+ * without the `type: "message"`, `id`, `status`, and `annotations` fields
+ * required by `ResponseOutputMessageParam`, so strict validators fall back to
+ * `EasyInputMessageParam` and reject `output_text`. Flattening pure
+ * `output_text` assistant messages to string content (`{ role: "assistant", content }`)
+ * satisfies both official OpenAI and strict Pydantic schemas.
+ */
+export function normalizeResponsesInput(body: string): string {
+    try {
+        const parsed = JSON.parse(body)
+        if (!parsed || !Array.isArray(parsed.input)) return body
+        let changed = false
+        const input = parsed.input.map((item: unknown) => {
+            if (
+                item &&
+                typeof item === "object" &&
+                (item as Record<string, unknown>).role === "assistant" &&
+                Array.isArray((item as Record<string, unknown>).content)
+            ) {
+                const record = item as Record<string, unknown>
+                const parts = record.content as Array<Record<string, unknown>>
+                if (
+                    parts.length > 0 &&
+                    parts.every(
+                        (p) =>
+                            p &&
+                            typeof p === "object" &&
+                            p.type === "output_text" &&
+                            typeof p.text === "string",
+                    )
+                ) {
+                    changed = true
+                    return {
+                        role: "assistant",
+                        content: parts.map((p) => p.text as string).join(""),
+                    }
+                }
+            }
+            return item
+        })
+        return changed ? JSON.stringify({ ...parsed, input }) : body
+    } catch {
+        return body
+    }
+}
+
+function responsesCompatFetch(baseFetch: typeof fetch = fetch): typeof fetch {
+    return (input, init) => {
+        if (init && typeof init.body === "string") {
+            const body = normalizeResponsesInput(init.body)
+            if (body !== init.body) {
+                return baseFetch(input, { ...init, body })
+            }
+        }
+        return baseFetch(input, init)
+    }
+}
+
+/**
  * Create the model for a provider with its endpoint resolved, by the SDK
  * the record names. Bedrock never comes here: getAIModel calls bedrockModel.
  */
@@ -1072,7 +1133,11 @@ function createModel(
     }
     switch (PROVIDERS[provider].sdk) {
         case "openai": {
-            const openaiProvider = createOpenAI(opts)
+            const openaiProvider = createOpenAI(
+                e.apiFormat === "responses"
+                    ? { ...opts, fetch: responsesCompatFetch(e.fetch) }
+                    : opts,
+            )
             // A configured base URL is usually a proxy that only has Chat
             // Completions; without one, or with OpenAI's own, the Responses
             // API is used, which returns reasoning for the o-series and
@@ -1174,7 +1239,10 @@ function createModel(
             })(modelId)
         case "openai-compatible":
             if (e.apiFormat === "responses") {
-                const openaiProvider = createOpenAI(opts)
+                const openaiProvider = createOpenAI({
+                    ...opts,
+                    fetch: responsesCompatFetch(e.fetch),
+                })
                 return wrapLanguageModel({
                     model: openaiProvider.responses(modelId),
                     middleware: defaultSettingsMiddleware({

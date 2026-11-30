@@ -4,6 +4,7 @@ import { AWS_REGIONS } from "@/components/provider-credentials-fields"
 import {
     getAIModel,
     getValidationModel,
+    normalizeResponsesInput,
     usesServerCredentials,
 } from "@/lib/ai-providers"
 
@@ -500,6 +501,40 @@ describe("whose keys a request uses", () => {
             modelId: "gpt-6",
         })
         expect(provider.chat).toHaveBeenCalledWith("gpt-6")
+    })
+
+    it("normalizes assistant output_text history items to EasyInputMessageParam string content", () => {
+        const raw = JSON.stringify({
+            model: "deepseek-chat",
+            input: [
+                { role: "system", content: "You are a diagram assistant." },
+                {
+                    role: "user",
+                    content: [{ type: "input_text", text: "Draw a flow" }],
+                },
+                {
+                    role: "assistant",
+                    content: [{ type: "output_text", text: "Done!" }],
+                },
+                {
+                    type: "function_call",
+                    call_id: "call_1",
+                    name: "display_diagram",
+                    arguments: "{}",
+                },
+            ],
+        })
+        const normalized = JSON.parse(normalizeResponsesInput(raw))
+        expect(normalized.input[2]).toEqual({
+            role: "assistant",
+            content: "Done!",
+        })
+        // Other items remain unchanged
+        expect(normalized.input[1]).toEqual({
+            role: "user",
+            content: [{ type: "input_text", text: "Draw a flow" }],
+        })
+        expect(normalized.input[3].type).toBe("function_call")
     })
 
     it("sends a user's Ollama key to Ollama Cloud, not the server's Ollama", async () => {
