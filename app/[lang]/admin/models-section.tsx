@@ -190,6 +190,7 @@ function ProviderDetail({
                 provider={provider.provider}
                 name={provider.name}
                 baseUrl={provider.baseUrl}
+                apiFormat={provider.apiFormat}
                 awsRegion={provider.awsRegion}
                 disabled={disabled}
                 onChange={(field, value) => onUpdate({ [field]: value })}

@@ -14,13 +14,14 @@ import {
 import { classifyLLMError, logText } from "@/lib/llm-errors"
 import { PROVIDERS, type ProviderName } from "@/lib/providers"
 import { allowPrivateUrls, isPrivateUrl } from "@/lib/ssrf-protection"
-import { normalizeBaseUrl } from "@/lib/types/model-config"
+import { type ApiFormat, normalizeBaseUrl } from "@/lib/types/model-config"
 import { getUserIdFromRequest } from "@/lib/user-id"
 
 export interface TestModelRequest {
     provider: ProviderName
     apiKey?: string
     baseUrl?: string
+    apiFormat?: ApiFormat
     modelId: string
     // AWS Bedrock specific
     awsAccessKeyId?: string
@@ -64,6 +65,7 @@ export async function testModelConnection(
         const {
             provider,
             apiKey,
+            apiFormat,
             modelId,
             awsAccessKeyId,
             awsSecretAccessKey,
@@ -95,7 +97,10 @@ export async function testModelConnection(
         if (
             textFields.some(
                 (f) => body[f] != null && typeof body[f] !== "string",
-            )
+            ) ||
+            (apiFormat != null &&
+                apiFormat !== "chat" &&
+                apiFormat !== "responses")
         ) {
             return NextResponse.json(
                 { valid: false, error: "Invalid request body" },
@@ -242,6 +247,7 @@ export async function testModelConnection(
             modelId,
             apiKey,
             baseUrl,
+            apiFormat,
             trustedBaseUrl,
             awsAccessKeyId,
             awsSecretAccessKey,

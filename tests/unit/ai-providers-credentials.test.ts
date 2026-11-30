@@ -23,6 +23,7 @@ vi.mock("@ai-sdk/openai", () => {
     const mockModel = { modelId: "test-model" }
     const mockProviderFn = vi.fn(() => mockModel) as any
     mockProviderFn.chat = vi.fn(() => mockModel)
+    mockProviderFn.responses = vi.fn(() => mockModel)
     return {
         createOpenAI: vi.fn(() => mockProviderFn),
         openai: vi.fn(() => mockModel),
@@ -456,6 +457,49 @@ describe("whose keys a request uses", () => {
         })
         provider = vi.mocked(createOpenAI).mock.results.at(-1)?.value
         expect(provider.chat).toHaveBeenCalledWith("gpt-5.5")
+    })
+
+    it("honors explicit apiFormat for OpenAI and OpenAI-compatible providers", () => {
+        const providerMock = vi.mocked(createOpenAI)
+        providerMock.mockClear()
+
+        getAIModel({
+            provider: "custom",
+            apiKey: "user-key",
+            baseUrl: "https://aigw.example.com/v1",
+            apiFormat: "responses",
+            modelId: "gpt-6",
+        })
+        const provider = providerMock.mock.results.at(-1)?.value
+        expect(providerMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                apiKey: "user-key",
+                baseURL: "https://aigw.example.com/v1",
+            }),
+        )
+        expect(provider.responses).toHaveBeenCalledWith("gpt-6")
+
+        provider.chat.mockClear()
+        provider.mockClear()
+        getAIModel({
+            provider: "openai",
+            apiKey: "user-key",
+            baseUrl: "https://aigw.example.com/v1",
+            apiFormat: "responses",
+            modelId: "gpt-6",
+        })
+        expect(provider.chat).not.toHaveBeenCalled()
+        expect(provider).toHaveBeenCalledWith("gpt-6")
+
+        provider.chat.mockClear()
+        getAIModel({
+            provider: "openai",
+            apiKey: "user-key",
+            baseUrl: "https://api.openai.com/v1",
+            apiFormat: "chat",
+            modelId: "gpt-6",
+        })
+        expect(provider.chat).toHaveBeenCalledWith("gpt-6")
     })
 
     it("sends a user's Ollama key to Ollama Cloud, not the server's Ollama", async () => {

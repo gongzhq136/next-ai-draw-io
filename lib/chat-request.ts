@@ -19,6 +19,7 @@ export function buildChatHeaders(
     if (config.aiProvider) {
         set("x-ai-provider", config.aiProvider)
         set("x-ai-base-url", config.aiBaseUrl)
+        set("x-ai-api-format", config.aiApiFormat)
         set("x-ai-api-key", config.aiApiKey)
         set("x-ai-model", config.aiModel)
         // AWS Bedrock credentials

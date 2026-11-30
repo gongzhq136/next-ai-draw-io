@@ -32,6 +32,7 @@ import {
 import { isPrivateUrl, redirectGuardedFetch } from "@/lib/ssrf-protection"
 import { thinkingSwitchOf, thinksByDefault } from "@/lib/thinking-capabilities"
 import {
+    type ApiFormat,
     isOfficialOpenAIUrl,
     normalizeBaseUrl,
     ollamaApiUrl,
@@ -87,6 +88,7 @@ export function isAihubmixStandardBaseURL(
 export interface ClientOverrides {
     provider?: string | null
     baseUrl?: string | null
+    apiFormat?: ApiFormat | null
     apiKey?: string | null
     modelId?: string | null
     // AWS Bedrock credentials
@@ -793,6 +795,8 @@ interface Endpoint {
     resourceName?: string
     /** undefined: the SDK's built-in endpoint */
     baseURL?: string
+    /** Wire format override for OpenAI / OpenAI-compatible providers */
+    apiFormat?: ApiFormat
     /** The URL came from the client or a server variable, not the record */
     configuredBaseURL: boolean
     /** A client-chosen, untrusted URL: wrap fetch in redirectGuardedFetch */
@@ -1072,8 +1076,13 @@ function createModel(
             // A configured base URL is usually a proxy that only has Chat
             // Completions; without one, or with OpenAI's own, the Responses
             // API is used, which returns reasoning for the o-series and
-            // gpt-5 or later
-            if (e.configuredBaseURL && !isOfficialOpenAIUrl(e.baseURL)) {
+            // gpt-5 or later. An explicit apiFormat overrides this heuristic.
+            const useChat =
+                e.apiFormat === "chat" ||
+                (e.apiFormat !== "responses" &&
+                    e.configuredBaseURL &&
+                    !isOfficialOpenAIUrl(e.baseURL))
+            if (useChat) {
                 return openaiProvider.chat(modelId)
             }
             // With store on (the SDK's default) the history refers to the
@@ -1164,6 +1173,17 @@ function createModel(
                 ...(e.fetch && { fetch: e.fetch }),
             })(modelId)
         case "openai-compatible":
+            if (e.apiFormat === "responses") {
+                const openaiProvider = createOpenAI(opts)
+                return wrapLanguageModel({
+                    model: openaiProvider.responses(modelId),
+                    middleware: defaultSettingsMiddleware({
+                        settings: {
+                            providerOptions: { openai: { store: false } },
+                        },
+                    }),
+                })
+            }
             return compatibleModel(provider, modelId, e)
         case "bedrock":
             throw new Error("Bedrock models come from bedrockModel()")
@@ -1200,6 +1220,9 @@ export function getAIModel(clientOverrides?: ClientOverrides): ModelConfig {
                 ...overrides,
                 apiKeyEnv: panelDefault.apiKeyEnv,
                 baseUrlEnv: panelDefault.baseUrlEnv,
+                ...(panelDefault.apiFormat
+                    ? { apiFormat: panelDefault.apiFormat }
+                    : {}),
             }
         }
     }
@@ -1359,6 +1382,7 @@ export function getAIModel(clientOverrides?: ClientOverrides): ModelConfig {
         }
         model = createModel(provider, modelId, {
             ...e,
+            apiFormat: overrides?.apiFormat ?? undefined,
             fetch: e.guarded ? redirectGuardedFetch() : undefined,
         })
     }

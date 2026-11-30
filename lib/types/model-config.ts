@@ -4,6 +4,24 @@ import { PROVIDERS, type ProviderName } from "@/lib/providers"
 
 export type { ProviderName } from "@/lib/providers"
 
+/** Wire format for OpenAI / OpenAI-compatible providers */
+export type ApiFormat = "chat" | "responses"
+
+/** Providers where the user can choose between Chat Completions and Responses API */
+export function supportsApiFormat(provider: ProviderName): boolean {
+    return provider === "openai" || provider === "custom"
+}
+
+/** Effective API format when the user has not explicitly picked one */
+export function defaultApiFormat(
+    provider: ProviderName,
+    baseUrl?: string,
+): ApiFormat {
+    return provider === "openai" && (!baseUrl || isOfficialOpenAIUrl(baseUrl))
+        ? "responses"
+        : "chat"
+}
+
 // Individual model configuration
 export interface ModelConfig {
     id: string // UUID for this model
@@ -23,6 +41,7 @@ export interface ProviderConfig {
     name?: string // Custom display name (e.g., "OpenAI Production")
     apiKey: string
     baseUrl?: string
+    apiFormat?: ApiFormat
     // AWS Bedrock specific fields
     awsAccessKeyId?: string
     awsSecretAccessKey?: string
@@ -49,6 +68,7 @@ export interface FlattenedModel {
     providerLabel: string // Provider display name
     apiKey: string
     baseUrl?: string
+    apiFormat?: ApiFormat
     // AWS Bedrock specific fields
     awsAccessKeyId?: string
     awsSecretAccessKey?: string
@@ -150,6 +170,7 @@ export function flattenModels(config: MultiModelConfig): FlattenedModel[] {
                 providerLabel: providerLabel(provider, config.providers),
                 apiKey: provider.apiKey,
                 baseUrl: provider.baseUrl,
+                apiFormat: provider.apiFormat,
                 // AWS Bedrock fields
                 awsAccessKeyId: provider.awsAccessKeyId,
                 awsSecretAccessKey: provider.awsSecretAccessKey,
@@ -214,9 +235,15 @@ export function isOfficialOpenAIUrl(baseUrl: string | undefined): boolean {
 export function chatRequestUrl(
     provider: ProviderName,
     baseUrl: string,
+    apiFormat?: ApiFormat,
 ): string | null {
     const url = normalizeBaseUrl(baseUrl)
     if (!url) return null
+    if (supportsApiFormat(provider) && apiFormat) {
+        return apiFormat === "responses"
+            ? `${url}/responses`
+            : `${url}/chat/completions`
+    }
     const { sdk, ownRequestPath } = PROVIDERS[provider]
     if (sdk === "anthropic") return `${url}/messages`
     if (sdk === "openai" && isOfficialOpenAIUrl(url)) return `${url}/responses`

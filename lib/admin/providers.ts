@@ -5,6 +5,7 @@ import {
     type ServerModelsConfig,
     slugify,
 } from "@/lib/server-model-config"
+import type { ApiFormat } from "@/lib/types/model-config"
 import { type MaskedSecret, maskSecret } from "./auth"
 import { loadSettings } from "./settings"
 
@@ -32,6 +33,7 @@ export const AdminProviderSchema = z.object({
     name: z.string().optional(),
     apiKey: SecretInputSchema,
     baseUrl: z.string().optional(),
+    apiFormat: z.enum(["chat", "responses"]).optional(),
     awsAccessKeyId: SecretInputSchema,
     awsSecretAccessKey: SecretInputSchema,
     awsRegion: z.string().optional(),
@@ -61,6 +63,7 @@ export interface StoredAdminProvider {
     name?: string
     apiKey?: string
     baseUrl?: string
+    apiFormat?: ApiFormat
     awsAccessKeyId?: string
     awsSecretAccessKey?: string
     awsRegion?: string
@@ -243,6 +246,7 @@ export function adminProvidersToConfig(
             models: p.models,
             ...(env.key && p.apiKey ? { apiKeyEnv: env.key } : {}),
             ...(env.url && p.baseUrl ? { baseUrlEnv: env.url } : {}),
+            ...(p.apiFormat ? { apiFormat: p.apiFormat } : {}),
             ...(p.isDefault ? { default: true } : {}),
         })
     }

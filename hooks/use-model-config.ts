@@ -385,6 +385,7 @@ export function getSelectedAIConfig(): {
     accessCode: string
     aiProvider: string
     aiBaseUrl: string
+    aiApiFormat: string
     aiApiKey: string
     aiModel: string
     // AWS Bedrock credentials
@@ -405,6 +406,7 @@ export function getSelectedAIConfig(): {
         accessCode: "",
         aiProvider: "",
         aiBaseUrl: "",
+        aiApiFormat: "",
         aiApiKey: "",
         aiModel: "",
         awsAccessKeyId: "",
@@ -465,6 +467,7 @@ export function getSelectedAIConfig(): {
         accessCode,
         aiProvider: model.provider,
         aiBaseUrl: model.baseUrl || "",
+        aiApiFormat: model.apiFormat || "",
         aiApiKey: model.apiKey,
         aiModel: model.modelId,
         // AWS Bedrock credentials

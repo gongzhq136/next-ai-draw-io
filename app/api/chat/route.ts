@@ -200,6 +200,11 @@ async function handleChatRequest(req: Request): Promise<Response> {
     // Read client AI provider overrides from headers
     const provider = req.headers.get("x-ai-provider")
     let baseUrl = req.headers.get("x-ai-base-url")
+    const rawApiFormat = req.headers.get("x-ai-api-format")
+    const clientApiFormat: "chat" | "responses" | undefined =
+        rawApiFormat === "chat" || rawApiFormat === "responses"
+            ? rawApiFormat
+            : undefined
     let selectedModelId = req.headers.get("x-selected-model-id")
     // A request that names no model runs on AI_MODEL. A server without one
     // runs it on the default of its model list, the model a page selects
@@ -220,6 +225,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
     let serverModelConfig: {
         apiKeyEnv?: string | string[]
         baseUrlEnv?: string
+        apiFormat?: "chat" | "responses"
         provider?: string
     } = {}
     let serverModel: FlattenedServerModel | null = null
@@ -232,6 +238,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
             serverModelConfig = {
                 apiKeyEnv: serverModel.apiKeyEnv,
                 baseUrlEnv: serverModel.baseUrlEnv,
+                apiFormat: serverModel.apiFormat,
                 // Use actual provider from config (client header may have incorrect value due to ID format change)
                 provider: serverModel.provider,
             }
@@ -285,6 +292,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
             provider ||
             (onSiteFunction ? requestedProvider : null),
         baseUrl,
+        apiFormat: clientApiFormat,
         apiKey: req.headers.get("x-ai-api-key"),
         // A server model runs the model it was configured with, whatever the header says
         modelId: serverModel?.modelId || req.headers.get("x-ai-model"),

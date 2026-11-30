@@ -3,6 +3,7 @@ import path from "path"
 import { z } from "zod"
 import { getEnvFallback } from "@/lib/admin/settings"
 import { PROVIDERS, type ProviderName } from "@/lib/providers"
+import type { ApiFormat } from "@/lib/types/model-config"
 
 export const ProviderNameSchema: z.ZodType<ProviderName> = z
     .string()
@@ -22,6 +23,8 @@ const ServerProviderSchema = z.object({
         .optional(),
     // Optional: custom environment variable name for base URL
     baseUrlEnv: z.string().min(1).optional(),
+    // Optional: wire format for OpenAI / OpenAI-compatible providers
+    apiFormat: z.enum(["chat", "responses"]).optional(),
     // Optional: mark the first model in this provider as the default
     default: z.boolean().optional(),
 })
@@ -42,6 +45,7 @@ export interface FlattenedServerModel {
     // Can be a single string or array of strings for load balancing
     apiKeyEnv?: string | string[]
     baseUrlEnv?: string
+    apiFormat?: ApiFormat
 }
 
 /**
@@ -266,6 +270,7 @@ export async function loadFlattenedServerModels(): Promise<
                 isDefault,
                 apiKeyEnv: p.apiKeyEnv,
                 baseUrlEnv: p.baseUrlEnv,
+                apiFormat: p.apiFormat,
             })
         }
     }

@@ -76,6 +76,7 @@ export async function POST(req: Request) {
             provider: resolved.provider,
             apiKey: resolved.apiKey || serverKeyOf("optionalKey"),
             baseUrl: resolved.baseUrl || serverUrl,
+            apiFormat: resolved.apiFormat,
             modelId: body.modelId,
             awsAccessKeyId: resolved.awsAccessKeyId,
             awsSecretAccessKey: resolved.awsSecretAccessKey,

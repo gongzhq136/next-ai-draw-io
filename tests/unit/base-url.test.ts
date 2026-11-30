@@ -46,6 +46,27 @@ describe("chatRequestUrl", () => {
         expect(chatRequestUrl("openai", "https://proxy.example.com/v1")).toBe(
             "https://proxy.example.com/v1/chat/completions",
         )
+        // Explicit apiFormat overrides the default heuristic for openai and custom
+        expect(
+            chatRequestUrl(
+                "custom",
+                "https://proxy.example.com/v1",
+                "responses",
+            ),
+        ).toBe("https://proxy.example.com/v1/responses")
+        expect(
+            chatRequestUrl("custom", "https://proxy.example.com/v1", "chat"),
+        ).toBe("https://proxy.example.com/v1/chat/completions")
+        expect(
+            chatRequestUrl(
+                "openai",
+                "https://proxy.example.com/v1",
+                "responses",
+            ),
+        ).toBe("https://proxy.example.com/v1/responses")
+        expect(
+            chatRequestUrl("openai", "https://api.openai.com/v1", "chat"),
+        ).toBe("https://api.openai.com/v1/chat/completions")
     })
 
     it("stays out of the way for SDKs that build their own paths", () => {

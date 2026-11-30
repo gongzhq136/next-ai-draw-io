@@ -614,6 +614,7 @@ export function ModelConfigDialog({
         const credentialFields = [
             "apiKey",
             "baseUrl",
+            "apiFormat",
             "awsAccessKeyId",
             "awsSecretAccessKey",
             "awsRegion",
@@ -757,6 +758,7 @@ export function ModelConfigDialog({
                                 provider: selectedProvider.provider,
                                 apiKey: selectedProvider.apiKey,
                                 baseUrl,
+                                apiFormat: selectedProvider.apiFormat,
                                 modelId: model.modelId,
                                 // AWS Bedrock credentials
                                 awsAccessKeyId: selectedProvider.awsAccessKeyId,
@@ -1260,6 +1262,7 @@ export function ModelConfigDialog({
                                     provider={provider.provider}
                                     name={provider.name}
                                     baseUrl={provider.baseUrl}
+                                    apiFormat={provider.apiFormat}
                                     awsRegion={provider.awsRegion}
                                     settingsLayout
                                     bedrockFilled={{

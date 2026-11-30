@@ -16,7 +16,13 @@ import { useDictionary } from "@/hooks/use-dictionary"
 import { formatMessage } from "@/lib/i18n/utils"
 import { isValidBaseUrl } from "@/lib/provider-setup"
 import { PROVIDERS, type ProviderName } from "@/lib/providers"
-import { chatRequestUrl, normalizeBaseUrl } from "@/lib/types/model-config"
+import {
+    type ApiFormat,
+    chatRequestUrl,
+    defaultApiFormat,
+    normalizeBaseUrl,
+    supportsApiFormat,
+} from "@/lib/types/model-config"
 import { cn } from "@/lib/utils"
 
 // Logical secret field. The caller owns the actual input — plaintext for the
@@ -77,10 +83,14 @@ interface ProviderCredentialsFieldsProps {
     // Plain (non-secret) field values — secrets are owned by renderSecret
     name?: string
     baseUrl?: string
+    apiFormat?: ApiFormat
     awsRegion?: string
     disabled?: boolean
     // Update a plain text field
-    onChange: (field: "name" | "baseUrl" | "awsRegion", value: string) => void
+    onChange: (
+        field: "name" | "baseUrl" | "apiFormat" | "awsRegion",
+        value: string,
+    ) => void
     // Render the control for a secret field. The caller may include trailing
     // UI (e.g. the user dialog's inline Test button + validation error); the
     // shared component only supplies the label above it.
@@ -104,6 +114,7 @@ export function ProviderCredentialsFields({
     provider,
     name,
     baseUrl,
+    apiFormat,
     awsRegion,
     disabled,
     onChange,
@@ -116,6 +127,8 @@ export function ProviderCredentialsFields({
     const dict = useDictionary()
     const locale = useLocale()
     const info = PROVIDERS[provider]
+    const showApiFormat = supportsApiFormat(provider)
+    const effectiveApiFormat = apiFormat ?? defaultApiFormat(provider, baseUrl)
     // A key-only provider without a default URL (Azure, custom) needs one
     const baseUrlLabel =
         info.credential === "apiKey" && !info.defaultBaseUrl
@@ -125,7 +138,7 @@ export function ProviderCredentialsFields({
               })
     const requestUrl =
         baseUrl && isValidBaseUrl(baseUrl)
-            ? chatRequestUrl(provider, baseUrl)
+            ? chatRequestUrl(provider, baseUrl, apiFormat)
             : null
     // Said once what is typed cannot become an http(s) address any more
     // (not while "https://" itself is being typed)
@@ -142,6 +155,7 @@ export function ProviderCredentialsFields({
     const [optionsOpen, setOptionsOpen] = useState(
         () =>
             !!name ||
+            !!apiFormat ||
             (!!baseUrl && baseUrl !== info.defaultBaseUrl) ||
             !!info.optionsOpen,
     )
@@ -296,6 +310,36 @@ export function ProviderCredentialsFields({
             )}
         </div>
     )
+    const apiFormatField = showApiFormat ? (
+        <div className="space-y-2">
+            <Label
+                htmlFor="api-format"
+                className="text-xs font-medium flex items-center gap-1.5"
+            >
+                {dict.modelConfig.apiFormat}
+            </Label>
+            <Select
+                value={effectiveApiFormat}
+                disabled={disabled}
+                onValueChange={(v) => onChange("apiFormat", v)}
+            >
+                <SelectTrigger
+                    id="api-format"
+                    className="h-9 w-full rounded-xl text-xs hover:bg-accent"
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="chat">
+                        {dict.modelConfig.apiFormatChat}
+                    </SelectItem>
+                    <SelectItem value="responses">
+                        {dict.modelConfig.apiFormatResponses}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+        </div>
+    ) : null
 
     // A provider without credentials (EdgeOne) has no fields
     if (info.credential === "none") return null
@@ -469,6 +513,7 @@ export function ProviderCredentialsFields({
                                 (info.credential === "vertexKey"
                                     ? vertexBaseUrlField
                                     : baseUrlField)}
+                            {apiFormatField}
                             {nameField}
                         </>
                     )}
@@ -538,6 +583,7 @@ export function ProviderCredentialsFields({
                 <>
                     {apiKeyField}
                     {baseUrlField}
+                    {apiFormatField}
                 </>
             )}
         </div>
